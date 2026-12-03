@@ -28,7 +28,6 @@ class MainActivity : Activity() {
     private lateinit var localIpValue: TextView
     private lateinit var countValue: TextView
     private lateinit var toggleButton: Button
-    private lateinit var clearButton: Button
     private lateinit var openPermissionButton: Button
 
     private val handler = Handler(Looper.getMainLooper())
@@ -51,7 +50,6 @@ class MainActivity : Activity() {
         localIpValue = findViewById(R.id.localIpValue)
         countValue = findViewById(R.id.countValue)
         toggleButton = findViewById(R.id.toggleButton)
-        clearButton = findViewById(R.id.clearButton)
         openPermissionButton = findViewById(R.id.openPermissionButton)
 
         addressValue.text = "${RelayConfig.SERVER_HOST}:${RelayConfig.SERVER_PORT}"
@@ -63,7 +61,6 @@ class MainActivity : Activity() {
                 startRelay()
             }
         }
-        clearButton.setOnClickListener { confirmClear() }
         openPermissionButton.setOnClickListener { openNotificationAccess() }
     }
 
@@ -144,7 +141,6 @@ class MainActivity : Activity() {
         toggleButton.setBackgroundResource(
             if (active) R.drawable.bg_button_danger else R.drawable.bg_button_primary
         )
-        clearButton.isEnabled = true
         openPermissionButton.text =
             if (hasAccess) "管理通知访问权限" else "开启通知访问权限"
     }
@@ -225,19 +221,6 @@ class MainActivity : Activity() {
                 REQUEST_NOTIFICATIONS
             )
         }
-    }
-
-    private fun confirmClear() {
-        AlertDialog.Builder(this)
-            .setTitle("清空通知记录？")
-            .setMessage("只会删除主手机中缓存的记录，不会影响系统通知。")
-            .setPositiveButton("清空") { _, _ ->
-                NotificationStore.get(this).clear()
-                refreshStatus()
-                Toast.makeText(this, "已清空", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("取消", null)
-            .show()
     }
 
     private fun findLocalIpv4(): String? {

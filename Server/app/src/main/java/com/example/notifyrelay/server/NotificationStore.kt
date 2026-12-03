@@ -15,6 +15,7 @@ class NotificationStore private constructor(context: Context) {
 
     init {
         load()
+        pruneExpiredLocked()
     }
 
     @Synchronized
@@ -37,6 +38,7 @@ class NotificationStore private constructor(context: Context) {
         }
 
         items[merged.key] = merged
+        pruneExpiredLocked()
         while (items.size > MAX_ITEMS) {
             val iterator = items.keys.iterator()
             if (!iterator.hasNext()) break
@@ -48,15 +50,37 @@ class NotificationStore private constructor(context: Context) {
 
     /** Newest notification first. */
     @Synchronized
-    fun snapshot(): List<NotificationItem> = items.values.toList().asReversed()
+    fun snapshot(): List<NotificationItem> {
+        pruneExpiredLocked()
+        return items.values.toList().asReversed()
+    }
 
     @Synchronized
-    fun size(): Int = items.size
+    fun size(): Int {
+        pruneExpiredLocked()
+        return items.size
+    }
 
-    @Synchronized
-    fun clear() {
-        items.clear()
-        prefs.edit().remove(KEY_ITEMS).apply()
+    /**
+     * Drops records older than [RETENTION_MS]. Called on load and whenever the
+     * store is read or written, so expired records disappear even if no new
+     * notification arrives. Only writes back when something was removed.
+     */
+    private fun pruneExpiredLocked(): Boolean {
+        val cutoff = System.currentTimeMillis() - RETENTION_MS
+        var removed = false
+        val iterator = items.entries.iterator()
+        while (iterator.hasNext()) {
+            val postTime = iterator.next().value.postTime
+            if (postTime > 0L && postTime < cutoff) {
+                iterator.remove()
+                removed = true
+            }
+        }
+        if (removed) {
+            persist()
+        }
+        return removed
     }
 
     private fun load() {
@@ -124,6 +148,7 @@ class NotificationStore private constructor(context: Context) {
         private const val KEY_ITEMS = "items"
         private const val MAX_ITEMS = 100
         private const val MAX_CHAT_LINES = 20
+        private const val RETENTION_MS = 24 * 60 * 60 * 1000L
         private val CHAT_COUNT_PREFIX = Regex("^\\[\\d+\\s*条\\]\\s*")
 
         @Volatile
