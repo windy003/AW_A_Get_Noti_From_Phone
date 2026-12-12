@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -13,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Button
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.net.Inet4Address
@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var countValue: TextView
     private lateinit var toggleButton: Button
     private lateinit var openPermissionButton: Button
+    private lateinit var autoStartSwitch: Switch
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -51,8 +52,21 @@ class MainActivity : Activity() {
         countValue = findViewById(R.id.countValue)
         toggleButton = findViewById(R.id.toggleButton)
         openPermissionButton = findViewById(R.id.openPermissionButton)
+        autoStartSwitch = findViewById(R.id.autoStartSwitch)
 
         addressValue.text = "${RelayConfig.SERVER_HOST}:${RelayConfig.SERVER_PORT}"
+
+        autoStartSwitch.isChecked = RelayPreferences.isAutoStartEnabled(this)
+        autoStartSwitch.setOnCheckedChangeListener { _, enabled ->
+            RelayPreferences.setAutoStartEnabled(this, enabled)
+            if (enabled && !NotificationAccess.isGranted(this)) {
+                Toast.makeText(
+                    this,
+                    "请先开启通知访问权限，重启后才会自动启动",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
         toggleButton.setOnClickListener {
             if (HttpServerService.isRunning || HttpServerService.isStarting) {
@@ -81,7 +95,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val hasAccess = hasNotificationAccess()
+        val hasAccess = NotificationAccess.isGranted(this)
         permissionStatus.text = if (hasAccess) "已开启" else "未开启"
         permissionStatus.setTextColor(
             getColor(if (hasAccess) R.color.success else R.color.danger)
@@ -146,7 +160,7 @@ class MainActivity : Activity() {
     }
 
     private fun startRelay() {
-        if (!hasNotificationAccess()) {
+        if (!NotificationAccess.isGranted(this)) {
             showPermissionDialog()
             return
         }
@@ -198,16 +212,6 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 Toast.makeText(this, "无法打开系统设置，请手动前往通知访问权限", Toast.LENGTH_LONG).show()
             }
-        }
-    }
-
-    private fun hasNotificationAccess(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            "enabled_notification_listeners"
-        ) ?: return false
-        return enabled.split(':').any { flattened ->
-            ComponentName.unflattenFromString(flattened)?.packageName == packageName
         }
     }
 
